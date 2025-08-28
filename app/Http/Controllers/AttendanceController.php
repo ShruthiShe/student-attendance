@@ -4,8 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Attendance;
 use App\Models\Student;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
-
+use Illuminate\Validation\Rule;
 
 class AttendanceController extends Controller
 {
@@ -38,7 +39,8 @@ class AttendanceController extends Controller
      */
     public function show(Student $student)
     {
-        //
+        $attendances = $student->attendances()->orderBy('date', 'desc')->get();
+        return view('attendance.show', compact('student', 'attendances'));
     }
 
     /**
@@ -63,6 +65,45 @@ class AttendanceController extends Controller
     public function destroy(Attendance $attendance)
     {
         //
+    }
+
+    public function today()
+    {
+        $today = Carbon::today()->toDateString();
+        $students = Student::all();
+        $attendance = Attendance::whereDate('date', $today)->get()->keyBy('student_id');
+
+        return view('attendance.today', compact('students', 'attendance', 'today'));
+    }
+
+    public function storeToday(Request $request)
+    {
+        $today = Carbon::today()->toDateString();
+
+        $request->validate([
+            'attendance' => 'required|array',
+            'attendance.*' => Rule::in(['present', 'absent']),
+        ]);
+
+        foreach ($request->attendance as $studentId => $status) {
+
+            $existingAttendance = Attendance::where('student_id', $studentId)
+                ->whereDate('date', $today)
+                ->first();
+
+            if ($existingAttendance) {
+                $existingAttendance->update(['status' => $status]);
+            } else {
+                Attendance::create([
+                    'student_id' => $studentId,
+                    'date' => $today,
+                    'status' => $status,
+                ]);
+            }
+        }
+
+        return redirect()->route('attendance.today')
+            ->with('success', 'Attendance marked successfully.');
     }
 
 
