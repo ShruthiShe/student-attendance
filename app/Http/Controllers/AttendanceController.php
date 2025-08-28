@@ -37,11 +37,23 @@ class AttendanceController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Student $student)
+    public function show(Request $request, Student $student)
     {
-        $attendances = $student->attendances()->orderBy('date', 'desc')->get();
+        $attendances = $student->attendances()->orderBy('date', 'desc');
+
+        // Filter by date if provided
+        if ($request->has('from_date') && $request->from_date) {
+            $attendances->whereDate('date', '>=', $request->from_date);
+        }
+
+        if ($request->has('to_date') && $request->to_date) {
+            $attendances->whereDate('date', '<=', $request->to_date);
+        }
+
+        $attendances = $attendances->get();
+
         return view('attendance.show', compact('student', 'attendances'));
-    }
+}
 
     /**
      * Show the form for editing the specified resource.
